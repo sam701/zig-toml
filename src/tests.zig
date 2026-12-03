@@ -229,6 +229,7 @@ test "empty file into struct" {
     const Opts = struct {
         aa: ?i64,
         bb: i64 = 33,
+        cc: ?i64 = 44,
     };
 
     var p = main.Parser(Opts).init(testing.allocator);
@@ -239,6 +240,7 @@ test "empty file into struct" {
 
     try testing.expect(parsed.value.aa == null);
     try testing.expect(parsed.value.bb == 33);
+    try testing.expect(parsed.value.cc == 44);
 }
 
 test "empty file into struct with a required field" {
