@@ -48,10 +48,10 @@ pub fn intoStruct(ctx: *Context, comptime T: type, dest: *T, table: *Table) SetV
                     try setValue(ctx, FieldType, &@field(dest.*, field_name), &entry.value);
                     ctx.alloc.free(entry.key);
                 } else {
-                    if (@typeInfo(FieldType) == .optional)
-                        @field(dest.*, field_name) = null
-                    else if (field_attr.default_value_ptr) |defaultValue| {
+                    if (field_attr.default_value_ptr) |defaultValue| {
                         @field(dest.*, field_name) = @as(*const FieldType, @ptrCast(@alignCast(defaultValue))).*;
+                    } else if (@typeInfo(FieldType) == .optional) {
+                        @field(dest.*, field_name) = null;
                     } else return error.MissingRequiredField;
                 }
                 _ = ctx.field_path.pop();
