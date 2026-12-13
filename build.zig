@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
         const build_examples = b.step("examples", "Build and run examples");
         build_examples.dependOn(&run_example1.step);
 
-        b.default_step.dependOn(build_examples);
+        b.getInstallStep().dependOn(build_examples);
     }
 
     // Docs

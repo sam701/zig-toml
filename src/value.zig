@@ -40,7 +40,7 @@ pub const Value = union(enum) {
                     alloc.free(entry.key_ptr.*);
                     entry.value_ptr.deinit(alloc);
                 }
-                table.deinit();
+                table.deinit(alloc);
                 alloc.destroy(table);
             },
             else => {},

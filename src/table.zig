@@ -16,7 +16,7 @@ fn setValue(ctx: *parser.Context, table: *Table, key: parser.String, value: Valu
     const copiedKey = try ctx.alloc.alloc(u8, key.content.len);
     errdefer ctx.alloc.free(copiedKey);
     @memcpy(copiedKey, key.content);
-    try table.put(copiedKey, value);
+    try table.put(ctx.alloc, copiedKey, value);
 }
 
 fn handleKeyPair(ctx: *parser.Context, table: *Table, pair: *kv.KeyValuePair) !void {
@@ -37,8 +37,8 @@ fn handleKeyPair(ctx: *parser.Context, table: *Table, pair: *kv.KeyValuePair) !v
 }
 
 pub fn parseRootTable(ctx: *parser.Context) !Table {
-    var table = Table.init(ctx.alloc);
-    errdefer deinitTableRecursively(&table);
+    var table = Table.empty;
+    errdefer deinitTableRecursively(ctx.alloc, &table);
     try parseTableContent(ctx, &table);
     return table;
 }
@@ -87,7 +87,7 @@ fn tableAdvance(ctx: *parser.Context, table: *Table, key: parser.String, new_arr
                 if (new_array_item) {
                     const new_table = try ctx.alloc.create(Table);
                     errdefer ctx.alloc.destroy(new_table);
-                    new_table.* = Table.init(ctx.alloc);
+                    new_table.* = Table.empty;
                     const new_value = Value{ .table = new_table };
                     try ar.append(ctx.alloc, new_value);
                     return new_table;
@@ -103,7 +103,7 @@ fn tableAdvance(ctx: *parser.Context, table: *Table, key: parser.String, new_arr
     } else {
         const new_table = try ctx.alloc.create(Table);
         errdefer ctx.alloc.destroy(new_table);
-        new_table.* = Table.init(ctx.alloc);
+        new_table.* = Table.empty;
         var new_value = Value{ .table = new_table };
 
         if (new_array_item) {
@@ -163,8 +163,8 @@ pub fn parseInlineTable(ctx: *parser.Context) !?*Table {
     const table = try ctx.alloc.create(Table);
     errdefer ctx.alloc.destroy(table);
 
-    table.* = Table.init(ctx.alloc);
-    errdefer deinitTableRecursively(table);
+    table.* = Table.empty;
+    errdefer deinitTableRecursively(ctx.alloc, table);
 
     while (true) {
         spaces.skipSpacesAndLineBreaks(ctx);
@@ -189,13 +189,13 @@ pub fn parseInlineTable(ctx: *parser.Context) !?*Table {
 }
 
 /// Deprecated: use `Parsed(Target).deinit` instead
-fn deinitTableRecursively(table: *Table) void {
+fn deinitTableRecursively(alloc: std.mem.Allocator, table: *Table) void {
     var it = table.iterator();
     while (it.next()) |entry| {
-        table.allocator.free(entry.key_ptr.*);
-        entry.value_ptr.deinit(table.allocator);
+        alloc.free(entry.key_ptr.*);
+        entry.value_ptr.deinit(alloc);
     }
-    table.deinit();
+    table.deinit(alloc);
 }
 
 test "table content" {
@@ -208,7 +208,7 @@ test "table content" {
     try testing.expect(m.count() == 2);
     try testing.expect(std.mem.eql(u8, m.get("aa").?.string, "a1"));
     try testing.expect(m.get("bb").?.integer == 33);
-    deinitTableRecursively(&m);
+    deinitTableRecursively(testing.allocator, &m);
 }
 
 test "inline table" {
@@ -217,7 +217,7 @@ test "inline table" {
     try testing.expect(m.count() == 2);
     try testing.expect(m.get("aa").?.integer == 3);
     try testing.expect(m.get("bb").?.table.get("cc").?.integer == 4);
-    deinitTableRecursively(m);
+    deinitTableRecursively(testing.allocator, m);
     testing.allocator.destroy(m);
 }
 
@@ -232,7 +232,7 @@ test "multi-line inline table" {
     try testing.expect(m.count() == 2);
     try testing.expect(m.get("aa").?.integer == 3);
     try testing.expect(m.get("bb").?.table.get("cc").?.integer == 4);
-    deinitTableRecursively(m);
+    deinitTableRecursively(testing.allocator, m);
     testing.allocator.destroy(m);
 }
 

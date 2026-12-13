@@ -69,7 +69,7 @@ pub fn intoStruct(ctx: *Context, comptime T: type, dest: *T, table: *Table) SetV
                 ctx.alloc.free(entry.key_ptr.*);
                 entry.value_ptr.deinit(ctx.alloc);
             }
-            table.deinit();
+            table.deinit(ctx.alloc);
         },
         else => comptime unreachable,
     }
@@ -256,8 +256,8 @@ pub fn HashMap(comptime T: type) type {
         map: std.StringHashMap(T),
 
         pub fn tomlIntoStruct(ctx: *Context, table: *Table) !@This() {
-            var map = std.StringHashMap(T).init(ctx.alloc);
-            errdefer map.deinit();
+            var map = std.StringHashMap(T).empty;
+            errdefer map.deinit(ctx.alloc);
 
             var it = table.iterator();
             while (it.next()) |entry| {
@@ -266,7 +266,7 @@ pub fn HashMap(comptime T: type) type {
 
                 const key: []u8 = try ctx.alloc.alloc(u8, entry.key_ptr.len);
                 @memcpy(key, entry.key_ptr.*);
-                try map.put(key, value);
+                try map.put(ctx.alloc, key, value);
             }
 
             return .{ .map = map };

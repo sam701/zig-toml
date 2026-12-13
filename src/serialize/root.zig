@@ -160,15 +160,17 @@ fn serializeStruct(state: *SerializerState, value: anytype, writer: *std.Io.Writ
         // resolve the pointers to check if the current field is a struct.
         comptime var ftype2 = ftype;
         inline while (ftype2 == .pointer) ftype2 = @typeInfo(ftype2.pointer.child);
-        var has_basic_field: bool = undefined;
+        var has_basic_field: bool = false;
         const sinfo2 = ftype2.@"struct";
-        inline for (sinfo2.field_names, sinfo2.field_types) |_, InnerFieldType| {
-            const iftype = @typeInfo(InnerFieldType);
-            if (iftype != .@"struct" and comptime !isPointerToStruct(iftype)) {
-                has_basic_field = true;
-                break;
+        // Maps write their own table header in serializeValue
+        if (comptime !isMapType(FieldTypeResolved(FieldType))) {
+            inline for (sinfo2.field_names, sinfo2.field_types) |_, InnerFieldType| {
+                const iftype = @typeInfo(InnerFieldType);
+                if (iftype != .@"struct" and comptime !isPointerToStruct(iftype)) {
+                    has_basic_field = true;
+                    break;
+                }
             }
-            has_basic_field = false;
         }
 
         if (has_basic_field) {
@@ -182,6 +184,12 @@ fn serializeStruct(state: *SerializerState, value: anytype, writer: *std.Io.Writ
         try serializeValue(state, ftype, @field(value, field_name), writer);
         _ = state.table_comp.pop();
     }
+}
+
+fn FieldTypeResolved(comptime T: type) type {
+    comptime var t = T;
+    inline while (@typeInfo(t) == .pointer) t = @typeInfo(t).pointer.child;
+    return t;
 }
 
 fn isPointerToStruct(t: LangType) bool {

@@ -245,16 +245,16 @@ test "arrays containing complex objects" {
         .field2 = 0.2,
     };
 
-    var hashmap1 = std.StringHashMap(usize).init(testing.allocator);
-    var hashmap2 = std.StringHashMap(usize).init(testing.allocator);
-    defer hashmap1.deinit();
-    defer hashmap2.deinit();
-    try hashmap1.put("a", 1);
-    try hashmap1.put("b", 2);
-    try hashmap1.put("c", 3);
-    try hashmap2.put("d", 4);
-    try hashmap2.put("e", 5);
-    try hashmap2.put("f", 6);
+    var hashmap1 = std.StringHashMap(usize).empty;
+    var hashmap2 = std.StringHashMap(usize).empty;
+    defer hashmap1.deinit(Allocator);
+    defer hashmap2.deinit(Allocator);
+    try hashmap1.put(Allocator, "a", 1);
+    try hashmap1.put(Allocator, "b", 2);
+    try hashmap1.put(Allocator, "c", 3);
+    try hashmap2.put(Allocator, "d", 4);
+    try hashmap2.put(Allocator, "e", 5);
+    try hashmap2.put(Allocator, "f", 6);
 
     const t = TestStruct{
         .field1 = [_]TestStruct2{ TestStruct2{ .field1 = 10, .field2 = 2.71 }, TestStruct2{ .field1 = 20, .field2 = 3.14 } },
@@ -517,13 +517,13 @@ test "tables with no basic value" {
 }
 
 test "simple value maps" {
-    var hashmap = std.StringHashMap(usize).init(testing.allocator);
-    defer hashmap.deinit();
-    try hashmap.put("a", 1);
-    try hashmap.put("b", 2);
-    try hashmap.put("c", 3);
-    try hashmap.put("d", 4);
-    try hashmap.put("e", 5);
+    var hashmap = std.StringHashMap(usize).empty;
+    defer hashmap.deinit(Allocator);
+    try hashmap.put(Allocator, "a", 1);
+    try hashmap.put(Allocator, "b", 2);
+    try hashmap.put(Allocator, "c", 3);
+    try hashmap.put(Allocator, "d", 4);
+    try hashmap.put(Allocator, "e", 5);
 
     const result =
         \\a = 1
@@ -549,11 +549,11 @@ test "maps with structs" {
     const t2 = TestStruct{ .field1 = 2 };
     const t3 = TestStruct{ .field1 = 3 };
 
-    var hashmap = std.StringHashMap(TestStruct).init(testing.allocator);
-    defer hashmap.deinit();
-    try hashmap.put("a", t1);
-    try hashmap.put("b", t2);
-    try hashmap.put("c", t3);
+    var hashmap = std.StringHashMap(TestStruct).empty;
+    defer hashmap.deinit(Allocator);
+    try hashmap.put(Allocator, "a", t1);
+    try hashmap.put(Allocator, "b", t2);
+    try hashmap.put(Allocator, "c", t3);
 
     const result =
         \\[a]
@@ -572,30 +572,30 @@ test "maps with structs" {
 }
 
 test "maps with maps" {
-    var hashmap = std.StringHashMap(std.StringHashMap(usize)).init(testing.allocator);
-    var hashmap1 = std.StringHashMap(usize).init(testing.allocator);
-    var hashmap2 = std.StringHashMap(usize).init(testing.allocator);
-    var hashmap3 = std.StringHashMap(usize).init(testing.allocator);
-    defer hashmap.deinit();
-    defer hashmap1.deinit();
-    defer hashmap2.deinit();
-    defer hashmap3.deinit();
+    var hashmap = std.StringHashMap(std.StringHashMap(usize)).empty;
+    var hashmap1 = std.StringHashMap(usize).empty;
+    var hashmap2 = std.StringHashMap(usize).empty;
+    var hashmap3 = std.StringHashMap(usize).empty;
+    defer hashmap.deinit(testing.allocator);
+    defer hashmap1.deinit(testing.allocator);
+    defer hashmap2.deinit(testing.allocator);
+    defer hashmap3.deinit(testing.allocator);
 
-    try hashmap1.put("a1", 1);
-    try hashmap1.put("a2", 2);
-    try hashmap1.put("a3", 3);
+    try hashmap1.put(testing.allocator, "a1", 1);
+    try hashmap1.put(testing.allocator, "a2", 2);
+    try hashmap1.put(testing.allocator, "a3", 3);
 
-    try hashmap2.put("b1", 1);
-    try hashmap2.put("b2", 2);
-    try hashmap2.put("b3", 3);
+    try hashmap2.put(testing.allocator, "b1", 1);
+    try hashmap2.put(testing.allocator, "b2", 2);
+    try hashmap2.put(testing.allocator, "b3", 3);
 
-    try hashmap3.put("c1", 1);
-    try hashmap3.put("c2", 2);
-    try hashmap3.put("c3", 3);
+    try hashmap3.put(testing.allocator, "c1", 1);
+    try hashmap3.put(testing.allocator, "c2", 2);
+    try hashmap3.put(testing.allocator, "c3", 3);
 
-    try hashmap.put("a", hashmap1);
-    try hashmap.put("b", hashmap2);
-    try hashmap.put("c", hashmap3);
+    try hashmap.put(testing.allocator, "a", hashmap1);
+    try hashmap.put(testing.allocator, "b", hashmap2);
+    try hashmap.put(testing.allocator, "c", hashmap3);
 
     const result =
         \\[a]
@@ -621,27 +621,27 @@ test "maps with maps" {
 
 test "structs containing maps" {
     const TestStruct = struct {
-        field1: std.StringHashMap(usize) = std.StringHashMap(usize).init(testing.allocator),
-        field2: std.StringHashMap(usize) = std.StringHashMap(usize).init(testing.allocator),
-        field3: std.StringHashMap(usize) = std.StringHashMap(usize).init(testing.allocator),
+        field1: std.StringHashMap(usize) = std.StringHashMap(usize).empty,
+        field2: std.StringHashMap(usize) = std.StringHashMap(usize).empty,
+        field3: std.StringHashMap(usize) = std.StringHashMap(usize).empty,
     };
 
     var t = TestStruct{};
-    defer t.field1.deinit();
-    defer t.field2.deinit();
-    defer t.field3.deinit();
+    defer t.field1.deinit(testing.allocator);
+    defer t.field2.deinit(testing.allocator);
+    defer t.field3.deinit(testing.allocator);
 
-    try t.field1.put("a", 1);
-    try t.field1.put("b", 2);
-    try t.field1.put("c", 3);
+    try t.field1.put(testing.allocator, "a", 1);
+    try t.field1.put(testing.allocator, "b", 2);
+    try t.field1.put(testing.allocator, "c", 3);
 
-    try t.field2.put("a", 1);
-    try t.field2.put("b", 2);
-    try t.field2.put("c", 3);
+    try t.field2.put(testing.allocator, "a", 1);
+    try t.field2.put(testing.allocator, "b", 2);
+    try t.field2.put(testing.allocator, "c", 3);
 
-    try t.field3.put("a", 1);
-    try t.field3.put("b", 2);
-    try t.field3.put("c", 3);
+    try t.field3.put(testing.allocator, "a", 1);
+    try t.field3.put(testing.allocator, "b", 2);
+    try t.field3.put(testing.allocator, "c", 3);
 
     const result =
         \\[field1]
