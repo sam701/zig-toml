@@ -330,3 +330,33 @@ test "no crash with integer out of range" {
     };
     defer parsed.deinit();
 }
+
+test "new line after the opening delimiter of a multi-line string is trimmed" {
+    var p = main.Parser(main.Table).init(testing.allocator);
+    defer p.deinit();
+
+    const parsed = try p.parseString(
+        \\basic = """
+        \\Roses are red
+        \\Violets are blue"""
+        \\literal = '''
+        \\The first newline is
+        \\trimmed in raw strings.
+        \\   All other whitespace
+        \\   is preserved.
+        \\'''
+        \\blank = '''
+        \\
+        \\after a blank line'''
+        \\
+    );
+    defer parsed.deinit();
+    const m = parsed.value;
+
+    try testing.expectEqualStrings("Roses are red\nViolets are blue", m.get("basic").?.string);
+    try testing.expectEqualStrings(
+        "The first newline is\ntrimmed in raw strings.\n   All other whitespace\n   is preserved.\n",
+        m.get("literal").?.string,
+    );
+    try testing.expectEqualStrings("\nafter a blank line", m.get("blank").?.string);
+}

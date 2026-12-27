@@ -108,7 +108,7 @@ fn parseOpeningDelimiter(ctx: *Context) ?Delimiter {
             if (ml) {
                 _ = ctx.next();
                 _ = ctx.next();
-                if (c == '\"') skipNewLine(ctx);
+                skipNewLine(ctx);
             }
             return Delimiter{ .char = c, .multiline = ml };
         }
@@ -116,9 +116,15 @@ fn parseOpeningDelimiter(ctx: *Context) ?Delimiter {
     return null;
 }
 
+// A newline (LF or CRLF) immediately following the opening delimiter of a
+// multi-line string is trimmed. Only a single newline is trimmed, so a blank
+// line after it is part of the string.
 fn skipNewLine(ctx: *Context) void {
-    while (ctx.current()) |c| {
-        if (c != '\n' and c != '\r') break;
+    const c = ctx.current() orelse return;
+    if (c == '\n') {
+        _ = ctx.next();
+    } else if (c == '\r' and ctx.input.len >= 2 and ctx.input[1] == '\n') {
+        _ = ctx.next();
         _ = ctx.next();
     }
 }
@@ -142,7 +148,37 @@ test "leading new line" {
         \\  hello'''
     );
     str = try parse(&ctx);
-    try testing.expect(std.mem.eql(u8, str.?, "\n  hello"));
+    try testing.expect(std.mem.eql(u8, str.?, "  hello"));
+    ctx.alloc.free(str.?);
+}
+
+test "only the first new line is trimmed" {
+    var ctx = parser.testInput("\"\"\"\n\nhello\"\"\"");
+    var str = try parse(&ctx);
+    try testing.expectEqualStrings("\nhello", str.?);
+    ctx.alloc.free(str.?);
+
+    ctx = parser.testInput("'''\n\nhello'''");
+    str = try parse(&ctx);
+    try testing.expectEqualStrings("\nhello", str.?);
+    ctx.alloc.free(str.?);
+}
+
+test "leading CRLF is trimmed" {
+    var ctx = parser.testInput("\"\"\"\r\nhello\"\"\"");
+    var str = try parse(&ctx);
+    try testing.expectEqualStrings("hello", str.?);
+    ctx.alloc.free(str.?);
+
+    ctx = parser.testInput("'''\r\nhello'''");
+    str = try parse(&ctx);
+    try testing.expectEqualStrings("hello", str.?);
+    ctx.alloc.free(str.?);
+
+    // Only the CRLF is trimmed, not the blank CRLF line after it.
+    ctx = parser.testInput("'''\r\n\r\nhello'''");
+    str = try parse(&ctx);
+    try testing.expectEqualStrings("\r\nhello", str.?);
     ctx.alloc.free(str.?);
 }
 
@@ -207,7 +243,7 @@ test "multiline literal" {
         \\'''
     );
     const str = try parse(&ctx);
-    try testing.expect(std.mem.eql(u8, str.?, "\n  hello\nnice\n"));
+    try testing.expect(std.mem.eql(u8, str.?, "  hello\nnice\n"));
     ctx.alloc.free(str.?);
 }
 
@@ -292,4 +328,3 @@ test "simple escape" {
 }
 
 // TODO: line ending backslash
-// TODO: multi-line opening trimming
