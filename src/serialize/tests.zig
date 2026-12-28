@@ -172,8 +172,36 @@ test "date times" {
         .date = .{ .day = 1, .month = 2, .year = 2025 },
         .offset_minutes = 150,
     }, &writer);
-    try testing.expectEqualSlices(u8, "2025-02-0115:05:00.123456789-02:30", writer.buffered());
+    try testing.expectEqualSlices(u8, "2025-02-01T15:05:00.123456789+02:30", writer.buffered());
     writer.end = 0;
+
+    // Leading zeros of the fraction are significant
+    try serialize(Allocator, Time{ .hour = 15, .minute = 5, .second = 0, .nanosecond = 1000000 }, &writer);
+    try testing.expectEqualSlices(u8, "15:05:00.001000000", writer.buffered());
+    writer.end = 0;
+}
+
+test "date time offsets round trip" {
+    const cases = [_]struct { offset: ?i16, text: []const u8 }{
+        .{ .offset = null, .text = "2025-02-01T15:05:00" },
+        .{ .offset = 0, .text = "2025-02-01T15:05:00Z" },
+        .{ .offset = 30, .text = "2025-02-01T15:05:00+00:30" },
+        .{ .offset = -30, .text = "2025-02-01T15:05:00-00:30" },
+        .{ .offset = -210, .text = "2025-02-01T15:05:00-03:30" },
+        .{ .offset = 765, .text = "2025-02-01T15:05:00+12:45" },
+    };
+    for (cases) |case| {
+        const dt = DateTime{
+            .date = .{ .day = 1, .month = 2, .year = 2025 },
+            .time = .{ .hour = 15, .minute = 5 },
+            .offset_minutes = case.offset,
+        };
+        var buf: [64]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buf);
+        try serialize(Allocator, dt, &writer);
+        try testing.expectEqualStrings(case.text, writer.buffered());
+        try testing.expectEqual(dt, (try datetime.interpretDateTime(writer.buffered())).?);
+    }
 }
 
 test "escape codes" {

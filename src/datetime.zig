@@ -144,7 +144,8 @@ pub fn interpretTimeAndOffset(txt: []const u8) !?TimeWithOffset {
         to.time = try interpretTime(txt[0 .. txt.len - 6]) orelse return null;
         to.offset_minutes = offset;
     } else {
-        return null;
+        to.time = try interpretTime(txt) orelse return null;
+        to.offset_minutes = null;
     }
     return to;
 }
@@ -155,10 +156,11 @@ const OffsetError = error{
 
 fn interpretOffset(txt: []const u8) OffsetError!?i16 {
     if ((txt[0] == '+' or txt[0] == '-') and txt[3] == ':') {
-        const hour = std.fmt.parseInt(i16, txt[0..3], 10) catch return error.InvalidTimeOffset;
-        const minute = std.fmt.parseInt(i16, txt[4..], 10) catch return error.InvalidTimeOffset;
-        if (hour > 11 or hour < -11 or minute > 59) return error.InvalidTimeOffset;
-        return hour * 60 + std.math.sign(hour) * minute;
+        const hour = std.fmt.parseInt(u5, txt[1..3], 10) catch return error.InvalidTimeOffset;
+        const minute = std.fmt.parseInt(u6, txt[4..], 10) catch return error.InvalidTimeOffset;
+        if (hour > 23 or minute > 59) return error.InvalidTimeOffset;
+        const total = @as(i16, hour) * 60 + minute;
+        return if (txt[0] == '-') -total else total;
     } else return null;
 }
 
@@ -182,4 +184,30 @@ test "datetime" {
         .time = Time{ .hour = 9, .minute = 14, .second = 58, .nanosecond = 555555000 },
         .offset_minutes = -150,
     }));
+}
+
+test "local datetime with fractional seconds" {
+    const dt = try interpretDateTime("1979-05-27T00:32:00.999999");
+    try testing.expectEqual(DateTime{
+        .date = Date{ .year = 1979, .month = 5, .day = 27 },
+        .time = Time{ .hour = 0, .minute = 32, .second = 0, .nanosecond = 999999000 },
+        .offset_minutes = null,
+    }, dt.?);
+}
+
+fn testOffset(str: []const u8, expected: i16) !void {
+    const to = try interpretTimeAndOffset(str);
+    try testing.expectEqual(expected, to.?.offset_minutes.?);
+}
+
+test "time offset" {
+    try testOffset("09:14:58Z", 0);
+    try testOffset("09:14:58+02:30", 150);
+    try testOffset("09:14:58+00:30", 30);
+    try testOffset("09:14:58-00:30", -30);
+    try testOffset("09:14:58+13:45", 825);
+    try testOffset("09:14-12:00", -720);
+
+    try testing.expectError(OffsetError.InvalidTimeOffset, interpretTimeAndOffset("09:14:58+24:00"));
+    try testing.expectError(OffsetError.InvalidTimeOffset, interpretTimeAndOffset("09:14:58+02:60"));
 }
