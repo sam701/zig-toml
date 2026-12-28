@@ -63,17 +63,21 @@ fn serializeStruct(state: *SerializerState, value: anytype, writer: *std.Io.Writ
         Time => {
             try writer.print("{d:02}:{d:02}:{d:02}", .{ value.hour, value.minute, value.second });
             if (value.nanosecond != 0)
-                try writer.print(".{d}", .{value.nanosecond});
+                try writer.print(".{d:09}", .{value.nanosecond});
             return;
         },
         DateTime => {
             try serializeStruct(state, value.date, writer);
+            try writer.writeByte('T');
             try serializeStruct(state, value.time, writer);
             if (value.offset_minutes) |om| {
-                if (om == 0) return;
-                const mins: u16 = @intCast(@divFloor(om, 60));
-                const secs: u16 = @intCast(@mod(om, 60));
-                try writer.print("-{d:02}:{d:02}", .{ mins, secs });
+                if (om == 0) {
+                    try writer.writeByte('Z');
+                    return;
+                }
+                const sign: u8 = if (om < 0) '-' else '+';
+                const minutes = @abs(om);
+                try writer.print("{c}{d:02}:{d:02}", .{ sign, minutes / 60, minutes % 60 });
             }
             return;
         },
