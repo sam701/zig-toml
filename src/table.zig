@@ -92,6 +92,7 @@ fn tableAdvance(ctx: *parser.Context, table: *Table, key: parser.String, new_arr
                     try ar.append(ctx.alloc, new_value);
                     return new_table;
                 } else {
+                    if (ar.items.len == 0) return error.FieldTypeRedifinition;
                     switch (ar.items[ar.items.len - 1]) {
                         .table => |tab| return tab,
                         else => return error.FieldTypeRedifinition,
@@ -169,8 +170,6 @@ pub fn parseInlineTable(ctx: *parser.Context) !?*Table {
     while (true) {
         spaces.skipSpacesAndLineBreaks(ctx);
         var pair = try kv.parse(ctx);
-        errdefer pair.deinit(ctx.alloc);
-
         try handleKeyPair(ctx, table, &pair);
         spaces.skipSpacesAndLineBreaks(ctx);
         parser.consumeString(ctx, ",") catch {

@@ -360,3 +360,17 @@ test "new line after the opening delimiter of a multi-line string is trimmed" {
     );
     try testing.expectEqualStrings("\nafter a blank line", m.get("blank").?.string);
 }
+
+test "missing closing brace after a nested inline table" {
+    var p = main.Parser(Table).init(testing.allocator);
+    defer p.deinit();
+
+    try testing.expectError(error.UnexpectedToken, p.parseString("a = { b = { c = 1 }"));
+}
+
+test "table header below an empty array" {
+    var p = main.Parser(Table).init(testing.allocator);
+    defer p.deinit();
+
+    try testing.expectError(error.FieldTypeRedifinition, p.parseString("a = []\n[a.b]\n"));
+}
